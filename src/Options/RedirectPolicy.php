@@ -23,6 +23,7 @@ final class RedirectPolicy implements CurlOptionInterface
         return [CURLOPT_MAXREDIRS => $this->maxRedirects];
     }
 
+    /** @internal */
     public function allowsFollowing(RedirectGuards $guards): bool
     {
         return $this->follow

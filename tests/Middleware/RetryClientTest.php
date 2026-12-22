@@ -144,7 +144,6 @@ final class RetryClientTest extends TestCase
                 $received .= $chunk;
             },
             null,
-            new \Domm98CZ\Curl\Transport\HttpResponseParser(),
             static function () use (&$received): bool {
                 $received = '';
                 return true;

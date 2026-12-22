@@ -14,6 +14,7 @@ final class CurlPromise implements Promise
     private ResponseInterface|\Throwable|null $result = null;
 
     /**
+     * @internal
      * @param Closure(): void $tick
      * @param Closure(): bool $isDone
      * @param Closure(): ResponseInterface $resolve

@@ -87,7 +87,7 @@ final class TransportFunctionInterceptor
         return $this;
     }
 
-    // A refused write reports itself by return value only, the way a real one does — no exception and
+    // A refused write reports itself by return value only, the way a real one does: no exception and
     // no warning. Unscoped like failNextWrite(), so arm it only through whileArmed().
     public function refuseNextWrite(int|false $result): self
     {

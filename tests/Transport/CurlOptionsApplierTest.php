@@ -48,4 +48,19 @@ final class CurlOptionsApplierTest extends TestCase
             );
         }
     }
+
+    public function testASeekCallbackIsTreatedAsAUserCallback(): void
+    {
+        self::assertArrayHasKey('CURLOPT_SEEKFUNCTION', CurlOptionsApplier::userCallbackOptions());
+        if (!defined('CURLOPT_SEEKFUNCTION')) {
+            self::markTestSkipped('CURLOPT_SEEKFUNCTION requires PHP 8.6.');
+        }
+
+        $this->expectException(RequestException::class);
+        CurlOptionsApplier::assertCallableCallback(
+            constant('CURLOPT_SEEKFUNCTION'),
+            'not callable',
+            new Request('GET', 'http://example.com/'),
+        );
+    }
 }

@@ -14,6 +14,7 @@ use Domm98CZ\Curl\Options\RawCurlOption;
 use Domm98CZ\Curl\Options\Timeout;
 use Domm98CZ\Curl\Psr7\Request;
 use Domm98CZ\Curl\Psr7\Stream;
+use Domm98CZ\Curl\RequestBuilder;
 use Domm98CZ\Curl\RequestOptions;
 use Domm98CZ\Curl\Tests\Fixtures\ExpectContinue;
 use Domm98CZ\Curl\Tests\Fixtures\TestServer;
@@ -284,6 +285,31 @@ final class CurlTransportTest extends TestCase
         yield 'dot segments in an absolute-path reference' => ['/dir/sub/redirect-to', '/a/./b/../../hit'];
     }
 
+    public function testAnEncodingCannotInjectAHeaderIntoTheRequest(): void
+    {
+        self::$server->clearRequests();
+
+        try {
+            RequestBuilder::get(self::$server->baseUrl . '/echo-x-foo')
+                ->withEncoding("gzip\r\nX-Foo: injected")
+                ->send(new Client($this->transport));
+            self::fail('Expected the encoding to be refused.');
+        } catch (\InvalidArgumentException) {
+            self::assertSame([], self::$server->requests());
+        }
+    }
+
+    public function testAnAbsoluteRedirectKeepsItsDotSegments(): void
+    {
+        self::$server->clearRequests();
+        $source = '/redirect-to?url=' . rawurlencode(self::$server->baseUrl . '/a/../b/./hit');
+
+        $raw = $this->transport->execute(new Request('GET', self::$server->baseUrl . $source), new RequestOptions());
+
+        self::assertFalse($raw->isTransportError());
+        self::assertSame(['GET ' . $source . ' HTTP/1.1', 'GET /a/../b/./hit HTTP/1.1'], self::$server->requests());
+    }
+
     public function testADisabledEncodingDeliversTheBodyAndItsHeadersExactlyAsTheServerSentThem(): void
     {
         $response = (new Client($this->transport))->send(
@@ -360,7 +386,7 @@ final class CurlTransportTest extends TestCase
         self::assertSame('chunked', strtolower($received['transferEncoding']));
     }
 
-    // Regression guard for SEC-216: a streamed POST whose body stops short of the announced size used
+    // Regression guard: a streamed POST whose body stops short of the announced size used
     // to block the calling thread forever, because the mapper announced a length libcurl was not
     // enforcing. The elapsed-time bound is part of the assertion, not decoration.
     public function testStreamedPostShorterThanItsAnnouncedSizeFailsFastInsteadOfHanging(): void

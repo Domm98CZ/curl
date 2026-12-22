@@ -17,7 +17,7 @@ final class BodyOptionFamilyTest extends TestCase
     private const BODY_FAMILY = [
         'CURLOPT_POSTFIELDS', 'CURLOPT_INFILE', 'CURLOPT_INFILESIZE', 'CURLOPT_INFILESIZE_LARGE',
         'CURLOPT_READDATA', 'CURLOPT_READFUNCTION', 'CURLOPT_UPLOAD', 'CURLOPT_PUT', 'CURLOPT_POST',
-        'CURLOPT_CUSTOMREQUEST', 'CURLOPT_NOBODY', 'CURLOPT_HTTPGET',
+        'CURLOPT_CUSTOMREQUEST', 'CURLOPT_NOBODY', 'CURLOPT_HTTPGET', 'CURLOPT_SEEKFUNCTION',
     ];
 
     // Names matching the body pattern that were reviewed and put no bytes on the wire as a body:

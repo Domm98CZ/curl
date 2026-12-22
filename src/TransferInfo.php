@@ -15,7 +15,10 @@ final class TransferInfo
     ) {
     }
 
-    /** @param array<string, mixed> $curlInfo raw curl_getinfo() output */
+    /**
+     * @internal
+     * @param array<string, mixed> $curlInfo raw curl_getinfo() output
+     */
     public static function fromCurlInfo(array $curlInfo): self
     {
         return new self(

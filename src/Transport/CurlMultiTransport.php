@@ -111,7 +111,7 @@ final class CurlMultiTransport implements MultiTransportInterface
         ];
         // The evidence above must exist before the attach, so a failed attach is
         // the one case where an entry is reachable by nobody: the caller never receives its id.
-        // Discarding it here is not the forbidden "attached handle without a mapping" state — the
+        // Discarding it here is not the forbidden "attached handle without a mapping" state: the
         // handle is not attached at all.
         try {
             $status = curl_multi_add_handle($this->multiHandle, $easyHandle);

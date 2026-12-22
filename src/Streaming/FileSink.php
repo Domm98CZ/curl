@@ -6,7 +6,6 @@ use Domm98CZ\Curl\Contract\RetryAwareInterface;
 use Domm98CZ\Curl\Contract\StreamHandlerInterface;
 use Domm98CZ\Curl\Exceptions\ResponseBufferException;
 use LogicException;
-use RuntimeException;
 
 /**
  * Writes a response body into a part file next to the target and moves it into place on commit(),
@@ -24,7 +23,7 @@ final class FileSink implements StreamHandlerInterface, RetryAwareInterface
         $this->partPath = $path . '.' . bin2hex(random_bytes(6)) . '.part';
         $handle = self::quietly(fn () => fopen($this->partPath, 'xb'));
         if (!is_resource($handle)) {
-            throw new RuntimeException(sprintf('Unable to create a part file next to "%s".', $path));
+            throw ResponseBufferException::forSinkOpen($path);
         }
         $this->handle = $handle;
     }
@@ -56,7 +55,7 @@ final class FileSink implements StreamHandlerInterface, RetryAwareInterface
         $flushed = fflush($handle) && fclose($handle);
         if (!$flushed || self::quietly(fn () => rename($this->partPath, $this->path)) !== true) {
             self::quietly(fn () => unlink($this->partPath));
-            throw new RuntimeException(sprintf('Unable to move the downloaded file into place at "%s".', $this->path));
+            throw ResponseBufferException::forSinkCommit($this->path);
         }
     }
 

@@ -19,6 +19,7 @@ use Domm98CZ\Curl\Options\RawCurlOption;
 use Domm98CZ\Curl\Options\RedirectPolicy;
 use Domm98CZ\Curl\Options\SslVerification;
 use Domm98CZ\Curl\Options\Timeout;
+use Domm98CZ\Curl\Psr7\HttpGrammar;
 use Domm98CZ\Curl\Psr7\MultipartStream;
 use Domm98CZ\Curl\Psr7\Request;
 use Domm98CZ\Curl\Psr7\Stream;
@@ -59,6 +60,8 @@ final class RequestBuilder
 
     public static function request(string $method, UriInterface|string $uri): self
     {
+        HttpGrammar::assertMethod($method);
+
         return new self($method, $uri instanceof UriInterface ? $uri : new Uri($uri));
     }
 
@@ -99,6 +102,9 @@ final class RequestBuilder
 
     public function withHeader(string $name, string $value): self
     {
+        HttpGrammar::assertHeaderName($name);
+        HttpGrammar::assertHeaderValue($value);
+
         $new = clone $this;
         $lower = strtolower($name);
         $new->headerNames[$lower] ??= $name;
@@ -108,6 +114,9 @@ final class RequestBuilder
 
     public function withAddedHeader(string $name, string $value): self
     {
+        HttpGrammar::assertHeaderName($name);
+        HttpGrammar::assertHeaderValue($value);
+
         $new = clone $this;
         $lower = strtolower($name);
         $new->headerNames[$lower] ??= $name;

@@ -33,7 +33,7 @@ final class Pool implements PoolInterface
             );
         }
         $shared = $options ?? new RequestOptions();
-        $requests = is_array($requests) ? $requests : iterator_to_array($requests);
+        $requests = is_array($requests) ? $requests : self::collect($requests);
         $keys = array_keys($requests);
         $next = 0;
 
@@ -81,6 +81,26 @@ final class Pool implements PoolInterface
         }
 
         return $ordered;
+    }
+
+    /**
+     * @param iterable<array-key, RequestInterface> $requests
+     * @return array<array-key, RequestInterface>
+     */
+    private static function collect(iterable $requests): array
+    {
+        $collected = [];
+        foreach ($requests as $key => $request) {
+            if (array_key_exists($key, $collected)) {
+                throw new \InvalidArgumentException(sprintf(
+                    'Duplicate request key "%s": results are returned under the input keys, so every key must be unique.',
+                    $key
+                ));
+            }
+            $collected[$key] = $request;
+        }
+
+        return $collected;
     }
 
     private function resolve(RawResponse $raw, RequestInterface $request): ResponseInterface

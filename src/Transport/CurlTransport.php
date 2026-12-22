@@ -56,17 +56,12 @@ final class CurlTransport implements TransportInterface
             $maximumResponseSize,
         );
 
+        self::wrapReadFailures($curlOptions, $request);
         CurlOptionsApplier::apply($handle, $curlOptions, $request);
         $info = null;
         $transferException = null;
         try {
-            try {
-                curl_exec($handle);
-            } catch (RequestException $exception) {
-                throw $exception;
-            } catch (\RuntimeException $exception) {
-                throw new RequestException('Unable to read the request body.', $request, $exception);
-            }
+            curl_exec($handle);
             $callbackFailure = $callbacks->failure;
             if ($callbackFailure instanceof \Throwable) {
                 throw $callbackFailure;
@@ -109,5 +104,25 @@ final class CurlTransport implements TransportInterface
             $verdict['exceeded'],
             $contentDecodingEnabled,
         );
+    }
+
+    // wrapped at the callback rather than around curl_exec(), where every other user callback surfaces too
+    /** @param array<int, mixed> $curlOptions */
+    private static function wrapReadFailures(array &$curlOptions, RequestInterface $request): void
+    {
+        if (!array_key_exists(CURLOPT_READFUNCTION, $curlOptions)) {
+            return;
+        }
+        $callback = $curlOptions[CURLOPT_READFUNCTION];
+        CurlOptionsApplier::assertCallableCallback(CURLOPT_READFUNCTION, $callback, $request);
+        $curlOptions[CURLOPT_READFUNCTION] = static function (...$arguments) use ($callback, $request): mixed {
+            try {
+                return $callback(...$arguments);
+            } catch (RequestException $exception) {
+                throw $exception;
+            } catch (\RuntimeException $exception) {
+                throw new RequestException('Unable to read the request body.', $request, $exception);
+            }
+        };
     }
 }

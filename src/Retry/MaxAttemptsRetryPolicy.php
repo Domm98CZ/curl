@@ -38,7 +38,7 @@ final class MaxAttemptsRetryPolicy implements RetryPolicyInterface
             return false;
         }
         if ($exception !== null) {
-            // a RequestExceptionInterface means the request itself is unusable — replaying it cannot help
+            // a RequestExceptionInterface means the request itself is unusable, replaying it cannot help
             return !$exception instanceof RequestExceptionInterface
                 && !$exception instanceof NonRetryableExceptionInterface;
         }

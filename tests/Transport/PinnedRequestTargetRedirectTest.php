@@ -4,6 +4,7 @@ namespace Domm98CZ\Curl\Tests\Transport;
 
 use Domm98CZ\Curl\Client;
 use Domm98CZ\Curl\Exceptions\NetworkException;
+use Domm98CZ\Curl\Options\RawCurlOption;
 use Domm98CZ\Curl\Options\RedirectPolicy;
 use Domm98CZ\Curl\Psr7\Request;
 use Domm98CZ\Curl\RequestOptions;
@@ -44,6 +45,18 @@ final class PinnedRequestTargetRedirectTest extends TestCase
         self::assertSame(302, $response->getStatusCode());
         self::assertCount(1, self::$source->requests());
         self::assertStringContainsString('api_key=SUPER_SECRET', self::$source->requests()[0]);
+        self::assertSame([], self::$target->requests());
+    }
+
+    public function testARequestTargetPinnedThroughARawOptionIsNotReplayedEither(): void
+    {
+        $response = (new Client())->send(
+            new Request('GET', self::$source->baseUrl . '/'),
+            new RequestOptions([new RawCurlOption(CURLOPT_REQUEST_TARGET, $this->redirectPath())]),
+        );
+
+        self::assertSame(302, $response->getStatusCode());
+        self::assertCount(1, self::$source->requests());
         self::assertSame([], self::$target->requests());
     }
 

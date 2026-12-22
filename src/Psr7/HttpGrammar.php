@@ -4,6 +4,7 @@ namespace Domm98CZ\Curl\Psr7;
 
 use InvalidArgumentException;
 
+/** @internal */
 final class HttpGrammar
 {
     private const TOKEN = '/^[!#$%&\'*+\-.^_`|~0-9A-Za-z]+\z/';
@@ -43,12 +44,25 @@ final class HttpGrammar
         }
     }
 
+    // libcurl copies the value into Accept-Encoding verbatim, line breaks included
+    public static function assertContentCodings(string $codings): void
+    {
+        foreach (explode(',', $codings) as $coding) {
+            if (preg_match(self::TOKEN, trim($coding, " \t")) !== 1) {
+                throw new InvalidArgumentException(
+                    'Invalid content encoding: expected a comma-separated list of tokens such as "gzip, br".'
+                );
+            }
+        }
+    }
+
     public static function assertHeaderValue(string $value): void
     {
         if (preg_match(self::HEADER_VALUE_FORBIDDEN, $value) === 1) {
+            // the value is left out because it can be a credential
             throw new InvalidArgumentException(sprintf(
-                'Invalid header value: "%s" contains a CR, LF or NUL byte.',
-                $value
+                'Invalid header value: its %d bytes contain a CR, LF or NUL byte.',
+                strlen($value)
             ));
         }
     }
@@ -86,7 +100,7 @@ final class HttpGrammar
             $value
         );
         if ($encoded === null) {
-            throw new InvalidArgumentException(sprintf('Unable to encode userinfo: %s', $value));
+            throw new InvalidArgumentException('Unable to encode userinfo.');
         }
         return $encoded;
     }
@@ -97,7 +111,8 @@ final class HttpGrammar
             throw new InvalidArgumentException(sprintf(
                 'Invalid URI host: "%s". Internationalized domain names must be converted to ASCII first, '
                     . 'e.g. with idn_to_ascii().',
-                $host
+                // a colon outside an IPv6 literal means userinfo ended up here, and what follows it is the password
+                preg_replace('/^([^:\[]*):.*\z/s', '$1:***', $host) ?? '***'
             ));
         }
     }

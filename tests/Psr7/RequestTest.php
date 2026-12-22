@@ -251,4 +251,33 @@ final class RequestTest extends TestCase
 
         self::assertSame('example.com:8443', $request->getHeaderLine('Host'));
     }
+
+    // PHP turns a numeric string array key into an integer, so getHeaders() hands such a name back as one.
+    public function testANumericHeaderNameSurvivesARoundTripThroughGetHeaders(): void
+    {
+        $source = (new Request('GET', '/'))->withHeader('123', 'a');
+
+        $constructed = new Request('GET', '/', $source->getHeaders());
+        $copied = new Request('GET', '/');
+        foreach ($source->getHeaders() as $name => $values) {
+            $copied = $copied->withHeader($name, $values)->withAddedHeader($name, 'b');
+            self::assertTrue($copied->hasHeader($name));
+            self::assertSame('a, b', $copied->getHeaderLine($name));
+            self::assertFalse($copied->withoutHeader($name)->hasHeader($name));
+        }
+
+        self::assertSame(['a'], $constructed->getHeader('123'));
+        self::assertSame([123 => ['a', 'b']], $copied->getHeaders());
+    }
+
+    public function testARefusedHeaderValueIsNotEchoedInTheMessage(): void
+    {
+        try {
+            new Request('GET', '/', ['Authorization' => "Bearer hunter2\n"]);
+            self::fail('Expected the header value to be refused.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertStringNotContainsString('hunter2', $exception->getMessage());
+            self::assertStringContainsString('CR, LF or NUL', $exception->getMessage());
+        }
+    }
 }

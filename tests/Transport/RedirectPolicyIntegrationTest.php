@@ -108,6 +108,36 @@ final class RedirectPolicyIntegrationTest extends TestCase
         }
     }
 
+    #[DataProvider('rawCookieRedirectCaseProvider')]
+    public function testACookieWrittenAsARawOptionDoesNotReachTheRedirectTarget(
+        string $path,
+        ?RedirectPolicy $policy,
+        int $expectedStatus,
+        int $expectedTargetHits,
+    ): void {
+        self::$source->clearRequests();
+        self::$target->clearRequests();
+
+        $target = self::$target->baseUrl . '/hit';
+        $request = new Request('GET', self::$source->baseUrl . '/redirect-to?url=' . rawurlencode($target));
+        $cookie = new RawCurlOption(CURLOPT_COOKIE, 'session=secret');
+
+        $response = $this->sendThrough($path, $request, new RequestOptions($policy === null ? [$cookie] : [$policy, $cookie]));
+
+        self::assertSame($expectedStatus, $response->getStatusCode());
+        self::assertCount(1, self::$source->requests());
+        self::assertCount($expectedTargetHits, self::$target->requests());
+    }
+
+    /** @return iterable<string, array{string, ?RedirectPolicy, int, int}> */
+    public static function rawCookieRedirectCaseProvider(): iterable
+    {
+        foreach (['sync', 'async', 'pool'] as $path) {
+            yield $path . ': cookie default' => [$path, null, 302, 0];
+            yield $path . ': cookie opt-in' => [$path, new RedirectPolicy(followWithCredentials: true), 200, 1];
+        }
+    }
+
     // A raw CURLOPT_FOLLOWLOCATION written after the policy reaches curl_setopt untouched, so whatever
     // that call does to the value is what decides the wire behaviour, with or without a policy ahead
     // of it in the chain.

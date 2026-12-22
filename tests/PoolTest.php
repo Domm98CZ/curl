@@ -16,6 +16,7 @@ use Domm98CZ\Curl\Tests\Fakes\BoundedMultiTransport;
 use Domm98CZ\Curl\Tests\Fakes\FakeMultiTransport;
 use Domm98CZ\Curl\Tests\Fakes\OptionsInjectingMultiTransport;
 use Domm98CZ\Curl\Tests\Fakes\ScriptedMultiTransport;
+use Domm98CZ\Curl\Tests\Fakes\UnvalidatedRequest;
 use Domm98CZ\Curl\Tests\Fixtures\TestServer;
 use Domm98CZ\Curl\TransferInfoCollector;
 use Domm98CZ\Curl\Transport\CurlMultiTransport;
@@ -219,6 +220,63 @@ final class PoolTest extends TestCase
 
         $results = $pool->send($generator);
         self::assertCount(1, $results);
+    }
+
+    #[DataProvider('duplicateKeyProvider')]
+    public function testADuplicateKeyFromAnIteratorIsRefusedBeforeAnythingIsSent(int|string $first, int|string $second): void
+    {
+        $transport = new FakeMultiTransport($this->rawResponse(200), $this->rawResponse(200));
+        $requests = (static function () use ($first, $second): \Generator {
+            yield $first => new Request('GET', '/1');
+            yield $second => new Request('GET', '/2');
+        })();
+
+        try {
+            (new Pool($transport))->send($requests);
+            self::fail('Expected the duplicate key to be refused.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertStringContainsString('"1"', $exception->getMessage());
+        }
+
+        self::assertSame(0, $transport->addCalls);
+    }
+
+    /** @return iterable<string, array{int|string, int|string}> */
+    public static function duplicateKeyProvider(): iterable
+    {
+        yield 'same integer' => [1, 1];
+        yield 'numeric string PHP folds into the integer' => [1, '1'];
+    }
+
+    public function testAnIteratorKeepsItsOwnDistinctKeys(): void
+    {
+        $requests = (static function (): \Generator {
+            yield 'b' => new Request('GET', '/1');
+            yield 7 => new Request('GET', '/2');
+        })();
+
+        $results = (new Pool(new FakeMultiTransport($this->rawResponse(200), $this->rawResponse(202))))->send($requests);
+
+        self::assertSame(['b', 7], array_keys($results));
+    }
+
+    public function testAHeaderTheMapperRefusesOrCastsNeverTakesTheBatchDown(): void
+    {
+        $url = self::$server->baseUrl;
+
+        $results = $this->livePool()->send([
+            'first' => new Request('GET', $url . '/ok'),
+            'numeric' => (new Request('GET', $url . '/status/201'))->withHeader('123', 'a'),
+            'injected' => new UnvalidatedRequest(new Request('GET', $url . '/ok'), headers: ['X-Test' => ["a\r\nX: y"]]),
+            'last' => new Request('GET', $url . '/status/202'),
+        ]);
+
+        self::assertSame(['first', 'numeric', 'injected', 'last'], array_keys($results));
+        self::assertInstanceOf(RequestException::class, $results['injected']);
+        foreach (['first' => 200, 'numeric' => 201, 'last' => 202] as $key => $status) {
+            self::assertInstanceOf(ResponseInterface::class, $results[$key]);
+            self::assertSame($status, $results[$key]->getStatusCode());
+        }
     }
 
     public function testCallbackFailureIsReturnedAtItsKeyAndTheWholeBatchCompletes(): void

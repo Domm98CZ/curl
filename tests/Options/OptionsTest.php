@@ -11,6 +11,7 @@ use Domm98CZ\Curl\Options\RedirectPolicy;
 use Domm98CZ\Curl\Options\SslVerification;
 use Domm98CZ\Curl\Options\Timeout;
 use Domm98CZ\Curl\RedirectGuards;
+use Domm98CZ\Curl\Options\Encoding;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -199,5 +200,42 @@ final class OptionsTest extends TestCase
             new RedirectGuards(credentials: true, streamedBody: true, pinnedRequestTarget: true),
             new RedirectPolicy(followWithCredentials: true, followWithPinnedRequestTarget: true),
         ];
+    }
+
+    #[DataProvider('invalidEncodingProvider')]
+    public function testEncodingRefusesAnythingButAListOfContentCodings(string $encoding): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new Encoding($encoding);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidEncodingProvider(): iterable
+    {
+        yield 'CRLF' => ["gzip\r\nX-Injected: y"];
+        yield 'LF' => ["gzip\nX-Injected: y"];
+        yield 'CR' => ["gzip\rX-Injected: y"];
+        yield 'NUL' => ["gzip\0"];
+        yield 'trailing LF' => ["gzip\n"];
+        yield 'space inside a coding' => ['gzip deflate'];
+        yield 'empty element' => ['gzip,,br'];
+        yield 'trailing comma' => ['gzip,'];
+        yield 'whitespace only' => [' '];
+    }
+
+    #[DataProvider('validEncodingProvider')]
+    public function testEncodingPassesAListOfContentCodingsThrough(string $encoding): void
+    {
+        self::assertSame([CURLOPT_ENCODING => $encoding], (new Encoding($encoding))->toCurlOptions());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function validEncodingProvider(): iterable
+    {
+        yield 'everything libcurl supports' => [''];
+        yield 'one coding' => ['gzip'];
+        yield 'list' => ['gzip, deflate,br'];
+        yield 'identity' => ['identity'];
     }
 }

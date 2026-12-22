@@ -12,6 +12,8 @@ final class HttpStreamHandler implements StreamHandlerInterface, RetryAwareInter
 {
     private string $block = '';
 
+    private readonly HttpResponseParser $parser;
+
     /**
      * @param Closure(string): void $onChunk
      * @param (Closure(ResponseInterface): void)|null $onResponse
@@ -20,14 +22,15 @@ final class HttpStreamHandler implements StreamHandlerInterface, RetryAwareInter
     public function __construct(
         private readonly Closure $onChunk,
         private readonly ?Closure $onResponse = null,
-        private readonly HttpResponseParser $parser = new HttpResponseParser(),
         private readonly ?Closure $onRetry = null,
     ) {
+        $this->parser = new HttpResponseParser();
     }
 
     public function onHeaderLine(string $line): void
     {
-        if (trim($line) !== '') {
+        // only an empty line ends a block; a whitespace-only one can be a trailer posing as that end
+        if ($line !== "\r\n" && $line !== "\n") {
             $this->block .= $line;
             return;
         }

@@ -742,19 +742,43 @@ final class CurlOptionsMapperTest extends TestCase
             method: "GET / HTTP/1.1\r\nHost: victim\r\n\r\nDELETE /admin"
         );
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->mapper->map($smuggled, new RequestOptions());
+        $this->assertRefusedAsARequestException($smuggled);
+    }
+
+    public function testRejectsAnInjectedHeaderNameFromAForeignRequestImplementation(): void
+    {
+        $this->assertRefusedAsARequestException(new UnvalidatedRequest(
+            new Request('GET', 'https://example.com'),
+            headers: ["X-Test: a\r\nX-Injected" => ['yes']]
+        ));
     }
 
     public function testRejectsAnInjectedHeaderValueFromAForeignRequestImplementation(): void
     {
-        $smuggled = new UnvalidatedRequest(
+        $this->assertRefusedAsARequestException(new UnvalidatedRequest(
             new Request('GET', 'https://example.com'),
             headers: ['X-Test' => ["a\r\nX-Injected: yes"]]
-        );
+        ));
+    }
 
-        $this->expectException(\InvalidArgumentException::class);
-        $this->mapper->map($smuggled, new RequestOptions());
+    private function assertRefusedAsARequestException(UnvalidatedRequest $request): void
+    {
+        try {
+            $this->mapper->map($request, new RequestOptions());
+            self::fail('Expected the request to be refused.');
+        } catch (RequestException $exception) {
+            self::assertSame($request, $exception->getRequest());
+            self::assertInstanceOf(\InvalidArgumentException::class, $exception->getPrevious());
+        }
+    }
+
+    public function testANumericHeaderNameIsMappedLikeAnyOther(): void
+    {
+        $request = (new Request('GET', 'https://example.com'))->withHeader('123', 'a');
+
+        $options = $this->mapper->map($request, new RequestOptions());
+
+        self::assertSame(['123: a'], $options[CURLOPT_HTTPHEADER]);
     }
 
     private function stream(string $contents): Stream
@@ -1177,5 +1201,86 @@ final class CurlOptionsMapperTest extends TestCase
             new RequestOptions([new RedirectPolicy(false)])
         );
         self::assertFalse($options[CURLOPT_FOLLOWLOCATION]);
+    }
+
+    #[DataProvider('credentialOptionProvider')]
+    public function testACredentialWrittenThroughAnOptionDisablesAutomaticRedirects(int $key, mixed $value): void
+    {
+        $request = new Request('GET', 'https://example.com/');
+        $credential = new RawCurlOption($key, $value);
+        $map = fn (CurlOptionInterface ...$options): mixed
+            => $this->mapper->map($request, new RequestOptions(array_values($options)))[CURLOPT_FOLLOWLOCATION];
+
+        self::assertFalse($map($credential));
+        self::assertFalse($map($credential, new RedirectPolicy()));
+        self::assertFalse($map(new RedirectPolicy(), $credential));
+        self::assertTrue($map($credential, new RedirectPolicy(followWithCredentials: true)));
+        self::assertTrue($map(new RedirectPolicy(followWithCredentials: true), $credential));
+        self::assertTrue($map($credential, new RawCurlOption(CURLOPT_FOLLOWLOCATION, true)));
+        self::assertFalse($map(new RawCurlOption(CURLOPT_FOLLOWLOCATION, true), new RedirectPolicy(), $credential));
+    }
+
+    /** @return iterable<string, array{int, mixed}> */
+    public static function credentialOptionProvider(): iterable
+    {
+        yield 'cookie' => [CURLOPT_COOKIE, 'session=secret'];
+        yield 'user and password' => [CURLOPT_USERPWD, 'user:secret'];
+        yield 'user name' => [CURLOPT_USERNAME, 'user'];
+        yield 'password' => [CURLOPT_PASSWORD, 'secret'];
+        yield 'bearer token' => [CURLOPT_XOAUTH2_BEARER, 'secret'];
+        yield 'header outside the safelist' => [CURLOPT_HTTPHEADER, ['Accept: a/b', 'X-Api-Key: secret']];
+        yield 'header smuggled behind a safe one' => [CURLOPT_HTTPHEADER, ["Accept: a/b\r\nX-Api-Key: secret"]];
+    }
+
+    #[DataProvider('harmlessOptionProvider')]
+    public function testAnOptionCarryingNoCredentialKeepsAutomaticRedirectsEnabled(RawCurlOption ...$options): void
+    {
+        $mapped = $this->mapper->map(new Request('GET', 'https://example.com/'), new RequestOptions(array_values($options)));
+
+        self::assertTrue($mapped[CURLOPT_FOLLOWLOCATION]);
+    }
+
+    /** @return iterable<string, list<RawCurlOption>> */
+    public static function harmlessOptionProvider(): iterable
+    {
+        yield 'safelisted headers' => [new RawCurlOption(CURLOPT_HTTPHEADER, ['Accept: a/b', 'Expect:', 'TE;'])];
+        yield 'no headers' => [new RawCurlOption(CURLOPT_HTTPHEADER, [])];
+        yield 'cookie cleared by a later write' => [
+            new RawCurlOption(CURLOPT_COOKIE, 'session=secret'),
+            new RawCurlOption(CURLOPT_COOKIE, null),
+        ];
+        yield 'unrelated option' => [new RawCurlOption(CURLOPT_REFERER, 'https://ref.example')];
+    }
+
+    public function testARawHeaderListDoesNotLiftTheGuardOfTheMessageItReplaces(): void
+    {
+        $options = $this->mapper->map(
+            new Request('GET', 'https://example.com/', ['X-Api-Key' => 'secret']),
+            new RequestOptions([new RawCurlOption(CURLOPT_HTTPHEADER, ['Accept: a/b'])]),
+        );
+
+        self::assertFalse($options[CURLOPT_FOLLOWLOCATION]);
+    }
+
+    #[DataProvider('rawRequestTargetProvider')]
+    public function testARawRequestTargetTriggersThePinnedTargetGuard(?string $target): void
+    {
+        $request = new Request('GET', 'https://example.com/');
+        $pinned = new RawCurlOption(CURLOPT_REQUEST_TARGET, $target);
+        $map = fn (CurlOptionInterface ...$options): mixed
+            => $this->mapper->map($request, new RequestOptions(array_values($options)))[CURLOPT_FOLLOWLOCATION];
+
+        self::assertFalse($map($pinned));
+        self::assertFalse($map(new RedirectPolicy(followWithCredentials: true), $pinned));
+        self::assertTrue($map(new RedirectPolicy(followWithPinnedRequestTarget: true), $pinned));
+        self::assertTrue($map($pinned, new RawCurlOption(CURLOPT_FOLLOWLOCATION, true)));
+    }
+
+    /** @return iterable<string, array{?string}> */
+    public static function rawRequestTargetProvider(): iterable
+    {
+        yield 'path' => ['/pinned?token=secret'];
+        // curl_setopt() turns null into an empty target instead of clearing the option
+        yield 'null' => [null];
     }
 }

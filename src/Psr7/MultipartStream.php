@@ -5,6 +5,7 @@ namespace Domm98CZ\Curl\Psr7;
 use Domm98CZ\Curl\MultipartPart;
 use Psr\Http\Message\StreamInterface;
 
+/** @internal */
 final class MultipartStream implements StreamInterface
 {
     private string $boundary;

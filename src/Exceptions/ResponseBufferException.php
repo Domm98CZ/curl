@@ -7,6 +7,7 @@ use Throwable;
 
 final class ResponseBufferException extends ClientException implements NonRetryableExceptionInterface
 {
+    /** @internal */
     public static function forRefusedWrite(int|false $written, int $expected): self
     {
         return new self(
@@ -21,6 +22,19 @@ final class ResponseBufferException extends ClientException implements NonRetrya
         );
     }
 
+    /** @internal */
+    public static function forSinkOpen(string $path): self
+    {
+        return new self(sprintf('Unable to create a part file next to "%s".', $path), CURLE_WRITE_ERROR);
+    }
+
+    /** @internal */
+    public static function forSinkCommit(string $path): self
+    {
+        return new self(sprintf('Unable to move the downloaded file into place at "%s".', $path), CURLE_WRITE_ERROR);
+    }
+
+    /** @internal */
     public static function forSinkWrite(string $path, int|false $written, int $expected): self
     {
         return new self(
@@ -36,6 +50,7 @@ final class ResponseBufferException extends ClientException implements NonRetrya
         );
     }
 
+    /** @internal */
     public static function forThrownWrite(Throwable $previous, int $expected): self
     {
         return new self(

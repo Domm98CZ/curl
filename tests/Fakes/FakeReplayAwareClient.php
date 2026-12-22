@@ -46,7 +46,7 @@ final class FakeReplayAwareClient implements HttpClientInterface, ReplayAwareInt
         $this->calls[] = ['request' => $request, 'options' => $options];
 
         if ($this->queue === []) {
-            throw new RuntimeException('FakeReplayAwareClient queue exhausted — queue more responses.');
+            throw new RuntimeException('FakeReplayAwareClient queue exhausted; queue more responses.');
         }
 
         $next = array_shift($this->queue);

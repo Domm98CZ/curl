@@ -691,7 +691,7 @@ final class CurlMultiTransportTest extends TestCase
         self::assertSame('', $received['body']);
     }
 
-    // Regression guard for SEC-216 on the multi path: a streamed POST whose body stops short of the
+    // Regression guard on the multi path: a streamed POST whose body stops short of the
     // announced size used to keep its handle attached until the process was killed. The deadline and
     // the elapsed-time bound are part of the assertion, not decoration.
     public function testStreamedPostShorterThanItsAnnouncedSizeFailsFastInsteadOfHanging(): void

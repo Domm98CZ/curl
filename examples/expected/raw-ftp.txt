@@ -1,0 +1,2 @@
+ftp://ftp.gnu.org/README: 2814 bytes, starts with "This is ftp.gnu.org, the FTP server of the the GNU project."
+ftp://127.0.0.1:1/README: curl errno 7

@@ -366,7 +366,7 @@ final class CurlMultiTransportStreamingTest extends TestCase
     {
         $client = new AsyncClient(new BoundedMultiTransport(new CurlMultiTransport(), deadlineSeconds: 5.0));
         $failure = new RuntimeException('chunk callback failed');
-        $streamCountBefore = count(get_resources('stream'));
+        $streamIdsBefore = array_keys(get_resources('stream'));
 
         for ($iteration = 0; $iteration < 20; $iteration++) {
             $handler = new HttpStreamHandler(
@@ -390,7 +390,8 @@ final class CurlMultiTransportStreamingTest extends TestCase
         unset($handler, $promise);
         gc_collect_cycles();
 
-        self::assertSame($streamCountBefore, count(get_resources('stream')));
+        // compared by id, not by count: the collection above may also free streams earlier tests left in cycles
+        self::assertSame([], array_diff(array_keys(get_resources('stream')), $streamIdsBefore));
     }
 
     private function streamPayload(string $name): string

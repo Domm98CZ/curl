@@ -8,11 +8,11 @@ namespace Domm98CZ\Curl\Transport;
 final class RequestBodyPolicy
 {
     // Every CURLOPT_* key that decides what body reaches the wire. Resolved by name because
-    // CURLOPT_INFILESIZE_LARGE has no PHP binding on every supported version.
+    // CURLOPT_INFILESIZE_LARGE and CURLOPT_SEEKFUNCTION have no PHP binding on every supported version.
     private const BODY_OPTION_NAMES = [
         'CURLOPT_POSTFIELDS', 'CURLOPT_INFILE', 'CURLOPT_INFILESIZE', 'CURLOPT_INFILESIZE_LARGE',
         'CURLOPT_READDATA', 'CURLOPT_READFUNCTION', 'CURLOPT_UPLOAD', 'CURLOPT_PUT', 'CURLOPT_POST',
-        'CURLOPT_CUSTOMREQUEST', 'CURLOPT_NOBODY', 'CURLOPT_HTTPGET',
+        'CURLOPT_CUSTOMREQUEST', 'CURLOPT_NOBODY', 'CURLOPT_HTTPGET', 'CURLOPT_SEEKFUNCTION',
     ];
 
     // HEAD carries no request body: under CURLOPT_NOBODY libcurl is expected to discard whatever the

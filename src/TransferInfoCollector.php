@@ -13,7 +13,7 @@ final class TransferInfoCollector implements TransferInfoCollectorInterface, Ret
     public function collect(array $curlInfo): void
     {
         if ($this->info !== null) {
-            throw new ClientException('TransferInfoCollector already collected — use a fresh instance per request.');
+            throw new ClientException('TransferInfoCollector already collected; use a fresh instance per request.');
         }
         $this->info = TransferInfo::fromCurlInfo($curlInfo);
     }

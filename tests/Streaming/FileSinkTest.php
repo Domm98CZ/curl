@@ -100,9 +100,29 @@ final class FileSinkTest extends TestCase
 
     public function testRefusesAMissingDirectoryBeforeAnythingIsSent(): void
     {
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(ResponseBufferException::class);
+        $this->expectExceptionCode(CURLE_WRITE_ERROR);
         $this->expectExceptionMessage('part file');
         new FileSink($this->directory . '/missing/target.bin');
+    }
+
+    public function testAFailedMoveIntoPlaceIsALocalBufferFailureAndLeavesNoPartFile(): void
+    {
+        $path = $this->directory . '/target.bin';
+        $sink = new FileSink($path);
+        $sink->onChunk('payload');
+        mkdir($path);
+
+        try {
+            $sink->commit();
+            self::fail('Expected the move onto a directory to fail.');
+        } catch (ResponseBufferException $exception) {
+            self::assertStringContainsString($path, $exception->getMessage());
+            self::assertSame(CURLE_WRITE_ERROR, $exception->getCurlErrno());
+            self::assertSame([], $this->partFiles());
+        } finally {
+            rmdir($path);
+        }
     }
 
     public function testAShortWriteIsALocalBufferFailure(): void

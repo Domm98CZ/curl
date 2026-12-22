@@ -3,14 +3,18 @@
 namespace Domm98CZ\Curl\Options;
 
 use Domm98CZ\Curl\Contract\CurlOptionInterface;
+use Domm98CZ\Curl\Psr7\HttpGrammar;
 
 final class Encoding implements CurlOptionInterface
 {
     private ?string $encoding;
 
-    /** @param string $encoding '' negotiates and auto-decodes every encoding curl supports (gzip, deflate, br, ...) */
+    /** @param string $encoding comma-separated content codings; '' negotiates and auto-decodes every one curl supports (gzip, deflate, br, ...) */
     public function __construct(string $encoding = '')
     {
+        if ($encoding !== '') {
+            HttpGrammar::assertContentCodings($encoding);
+        }
         $this->encoding = $encoding;
     }
 

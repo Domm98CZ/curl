@@ -36,7 +36,7 @@ final class FakeTransport implements TransportInterface
         $this->calls[] = ['request' => $request, 'options' => $options];
 
         if ($this->queue === []) {
-            throw new RuntimeException('FakeTransport queue exhausted — queue more RawResponse values.');
+            throw new RuntimeException('FakeTransport queue exhausted; queue more RawResponse values.');
         }
 
         $response = array_shift($this->queue);

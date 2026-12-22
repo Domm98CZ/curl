@@ -25,7 +25,7 @@ final class Uri implements UriInterface
 
         $parts = parse_url($uri);
         if ($parts === false) {
-            throw new InvalidArgumentException(sprintf('Unable to parse URI: %s', $uri));
+            throw new InvalidArgumentException(sprintf('Unable to parse URI: %s', self::withoutUserInfo($uri)));
         }
 
         $this->scheme = $this->filterScheme($parts['scheme'] ?? '');
@@ -185,6 +185,18 @@ final class Uri implements UriInterface
             return '/' . ltrim($path, '/');
         }
         return $path;
+    }
+
+    // cut at the last "@": an unencoded delimiter inside the password is a likely reason it did not parse
+    private static function withoutUserInfo(string $uri): string
+    {
+        $end = strrpos($uri, '@');
+        if ($end === false) {
+            return $uri;
+        }
+        $scheme = preg_match('#^[a-z][a-z0-9+.\-]*://#i', $uri, $matches) === 1 ? $matches[0] : '';
+
+        return $scheme . '***' . substr($uri, $end);
     }
 
     private function filterHost(string $host): string

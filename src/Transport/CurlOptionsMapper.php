@@ -3,6 +3,7 @@
 namespace Domm98CZ\Curl\Transport;
 
 use Domm98CZ\Curl\BodyReplay;
+use Domm98CZ\Curl\Contract\CurlOptionInterface;
 use Domm98CZ\Curl\Contract\CurlOptionsMapperInterface;
 use Domm98CZ\Curl\Contract\OptionsInterface;
 use Domm98CZ\Curl\Exceptions\RequestException;
@@ -18,7 +19,8 @@ use RuntimeException;
 final class CurlOptionsMapper implements CurlOptionsMapperInterface
 {
     // A body this size or smaller is handed to libcurl as a whole buffer so it can replay it after a
-    // 307/308 redirect; PHP's curl binding exposes no CURLOPT_SEEKFUNCTION to rewind a read callback.
+    // 307/308 redirect; CURLOPT_SEEKFUNCTION, which could rewind a read callback, exists only from PHP 8.6.
+    /** @internal */
     public const REPLAYABLE_BODY_LIMIT = 1_048_576;
 
     // libcurl derives message framing from the body options alone; a value carried over from the PSR-7
@@ -36,7 +38,7 @@ final class CurlOptionsMapper implements CurlOptionsMapperInterface
     public function map(RequestInterface $request, OptionsInterface $options): array
     {
         $method = $request->getMethod();
-        HttpGrammar::assertMethod($method);
+        $this->assertGrammar(static fn () => HttpGrammar::assertMethod($method), $request);
 
         $uri = $request->getUri();
         $scheme = strtolower($uri->getScheme());
@@ -70,8 +72,19 @@ final class CurlOptionsMapper implements CurlOptionsMapperInterface
         $this->mapMethod($method, $bodyShape, $curlOptions);
         $curlOptions[CURLOPT_HTTPHEADER] = $headers;
 
-        $guards = RedirectGuardDetector::detect($uri, $headers, $bodyShape->isStreamed(), $targetIsPinned);
-        $this->applyOptions($curlOptions, $options, $guards);
+        $applied = [];
+        foreach ([new RedirectPolicy(), ...$options->all()] as $option) {
+            $applied[] = [$option, $option->toCurlOptions()];
+        }
+
+        $guards = RedirectGuardDetector::detect(
+            $uri,
+            $headers,
+            $bodyShape->isStreamed(),
+            $targetIsPinned,
+            array_replace([], ...array_column($applied, 1)),
+        );
+        $this->applyOptions($curlOptions, $applied, $guards);
 
         return $curlOptions;
     }
@@ -99,14 +112,17 @@ final class CurlOptionsMapper implements CurlOptionsMapperInterface
         return $body->isSeekable() ? BodyReplay::Replayable : BodyReplay::NotReplayable;
     }
 
-    /** @param array<int, mixed> $curlOptions */
-    private function applyOptions(array &$curlOptions, OptionsInterface $options, RedirectGuards $guards): void
+    /**
+     * @param array<int, mixed> $curlOptions
+     * @param list<array{CurlOptionInterface, array<int, mixed>}> $applied
+     */
+    private function applyOptions(array &$curlOptions, array $applied, RedirectGuards $guards): void
     {
         // Options apply in insertion order and a later write to the same key wins, with no exception:
         // the default policy is applied first like any other, and a RedirectPolicy only differs in
         // that the mapper, as the sole holder of the guards, writes CURLOPT_FOLLOWLOCATION for it.
-        foreach ([new RedirectPolicy(), ...$options->all()] as $option) {
-            foreach ($option->toCurlOptions() as $key => $value) {
+        foreach ($applied as [$option, $writes]) {
+            foreach ($writes as $key => $value) {
                 $this->forgetAliasOf($key, $curlOptions);
                 $curlOptions[$key] = $value;
             }
@@ -134,7 +150,7 @@ final class CurlOptionsMapper implements CurlOptionsMapperInterface
         $requestTarget = $request->getRequestTarget();
         // validated before the origin-form comparison so a foreign UriInterface cannot smuggle control
         // characters into CURLOPT_URL through the branch that maps no target at all
-        $this->assertValidRequestTarget($requestTarget, $request);
+        $this->assertGrammar(static fn () => HttpGrammar::assertRequestTarget($requestTarget), $request);
 
         if ($requestTarget === $this->originFormFromUri($uri)) {
             return false;
@@ -172,10 +188,12 @@ final class CurlOptionsMapper implements CurlOptionsMapperInterface
         return $originForm;
     }
 
-    private function assertValidRequestTarget(string $requestTarget, RequestInterface $request): void
+    // a foreign PSR-7 message may be unvalidated, and PSR-18 allows only ClientExceptionInterface to escape
+    /** @param \Closure(): void $assertion */
+    private function assertGrammar(\Closure $assertion, RequestInterface $request): void
     {
         try {
-            HttpGrammar::assertRequestTarget($requestTarget);
+            $assertion();
         } catch (InvalidArgumentException $exception) {
             throw new RequestException($exception->getMessage(), $request, $exception);
         }
@@ -340,7 +358,9 @@ final class CurlOptionsMapper implements CurlOptionsMapperInterface
 
         $lines = [];
         foreach ($request->getHeaders() as $name => $values) {
-            HttpGrammar::assertHeaderName($name);
+            // PHP turns a numeric string array key into an integer
+            $name = (string) $name;
+            $this->assertGrammar(static fn () => HttpGrammar::assertHeaderName($name), $request);
             // dropped before the value is validated: a header that never reaches the wire cannot frame
             // or inject anything, so rejecting the request over its value would serve no purpose
             if (in_array(strtolower($name), self::DROPPED_FRAMING_HEADERS, true)) {
@@ -369,7 +389,7 @@ final class CurlOptionsMapper implements CurlOptionsMapperInterface
     private function headerValue(string $name, array $values, RequestInterface $request): string
     {
         $value = implode(', ', $values);
-        HttpGrammar::assertHeaderValue($value);
+        $this->assertGrammar(static fn () => HttpGrammar::assertHeaderValue($value), $request);
 
         // Host is single-valued framing libcurl would otherwise derive; a blank or comma-joined value
         // would replace a correct Host on the wire instead of merely dropping a preference

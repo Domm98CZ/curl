@@ -1,0 +1,16 @@
+application/x-www-form-urlencoded
+query=price+%26+stock&tag=new&tag=sale&exact=1
+
+multipart/form-data; boundary=BOUNDARY
+--BOUNDARY
+Content-Disposition: form-data; name="title"
+
+Report
+--BOUNDARY
+Content-Disposition: form-data; name="file"; filename="report.csv"
+Content-Type: text/csv
+
+id,name
+1,Ada
+
+--BOUNDARY--

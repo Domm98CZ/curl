@@ -2,6 +2,7 @@
 
 namespace Domm98CZ\Curl;
 
+/** @internal */
 final class RedirectGuards
 {
     public function __construct(

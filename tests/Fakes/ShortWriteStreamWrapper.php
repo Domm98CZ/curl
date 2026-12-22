@@ -4,7 +4,7 @@ namespace Domm98CZ\Curl\Tests\Fakes;
 
 /**
  * A body resource that withholds a fixed number of bytes from every write and reports the truncation
- * the way a real failing write does — by return value, with no warning and no exception.
+ * the way a real failing write does: by return value, with no warning and no exception.
  *
  * The deficit is per call rather than an absolute ceiling because fwrite() re-offers whatever a
  * userland wrapper did not take: an absolute ceiling is reached again on the second pass and the call

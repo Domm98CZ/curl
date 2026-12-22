@@ -160,7 +160,7 @@ final class DeliveryCallbacksTest extends TestCase
         self::assertSame(0, $write(null, 'hello'));
 
         // No consumer code runs in this branch, so wrapping cannot destroy an identity anyone was
-        // promised — unlike the StreamHandler branches, which must leave their exception untouched.
+        // promised, unlike the StreamHandler branches, which must leave their exception untouched.
         self::assertInstanceOf(ResponseBufferException::class, $state->failure);
         self::assertInstanceOf(ClientExceptionInterface::class, $state->failure);
         self::assertStringContainsString('writing 5 bytes raised RuntimeException', $state->failure->getMessage());
@@ -275,7 +275,7 @@ final class DeliveryCallbacksTest extends TestCase
 
         self::assertInstanceOf(NonRetryableExceptionInterface::class, $failure);
         // Borrowing RequestExceptionInterface would also stop the retry, but it asserts the request
-        // was unusable — and this request was sent and answered.
+        // was unusable, and this request was sent and answered.
         self::assertNotInstanceOf(RequestExceptionInterface::class, $failure);
     }
 

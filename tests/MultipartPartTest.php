@@ -4,6 +4,7 @@ namespace Domm98CZ\Curl\Tests;
 
 use Domm98CZ\Curl\MultipartPart;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class MultipartPartTest extends TestCase
@@ -59,5 +60,20 @@ final class MultipartPartTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
         MultipartPart::field('f', 'x')->withHeader('X-Test', "a\r\nb");
+    }
+
+    #[DataProvider('contentDispositionProvider')]
+    public function testRefusesAContentDispositionBecauseTheLibraryWritesItsOwn(string $name): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Content-Disposition');
+        MultipartPart::field('f', 'x')->withHeader($name, 'form-data; name="other"');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function contentDispositionProvider(): iterable
+    {
+        yield 'canonical' => ['Content-Disposition'];
+        yield 'other case' => ['content-DISPOSITION'];
     }
 }

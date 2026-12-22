@@ -3,6 +3,7 @@
 namespace Domm98CZ\Curl;
 
 use Domm98CZ\Curl\Psr7\HttpGrammar;
+use InvalidArgumentException;
 use Psr\Http\Message\StreamInterface;
 
 final class MultipartPart
@@ -39,6 +40,11 @@ final class MultipartPart
     {
         HttpGrammar::assertHeaderName($name);
         HttpGrammar::assertHeaderValue($value);
+        if (strcasecmp($name, 'Content-Disposition') === 0) {
+            throw new InvalidArgumentException(
+                'Content-Disposition is written by the library from the part name and filename; it cannot be set as a header.'
+            );
+        }
         $headers = array_filter(
             $this->headers,
             static fn (string $existing): bool => strcasecmp($existing, $name) !== 0,

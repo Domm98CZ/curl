@@ -3,6 +3,7 @@
 namespace Domm98CZ\Curl\Tests\Psr7;
 
 use Domm98CZ\Curl\Psr7\Uri;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class UriTest extends TestCase
@@ -107,5 +108,45 @@ final class UriTest extends TestCase
     {
         $uri = (new Uri())->withScheme('mailto')->withPath('foo@example.com');
         self::assertSame('mailto:foo@example.com', (string) $uri);
+    }
+
+    #[DataProvider('malformedUriWithUserInfoProvider')]
+    public function testAMalformedUriIsReportedWithoutItsUserInfo(string $uri): void
+    {
+        try {
+            new Uri($uri);
+            self::fail('Expected the URI to be refused.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertStringNotContainsString('hunter2', $exception->getMessage());
+            self::assertStringNotContainsString('tail', $exception->getMessage());
+            self::assertStringContainsString('***@example.com', $exception->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function malformedUriWithUserInfoProvider(): iterable
+    {
+        yield 'port out of range' => ['https://user:hunter2@example.com:99999999'];
+        yield 'unencoded slash in the password' => ['https://user:hunter2/tail@example.com'];
+        yield 'unencoded at sign in the password' => ['https://user:hunter2@tail@example.com:99999999'];
+    }
+
+    // the slash ends the authority, so the parser takes everything before it for a host
+    public function testAPasswordMistakenForTheHostIsNotEchoed(): void
+    {
+        try {
+            new Uri('https://user:hunter2:/tail@example.com');
+            self::fail('Expected the URI to be refused.');
+        } catch (\InvalidArgumentException $exception) {
+            self::assertStringNotContainsString('hunter2', $exception->getMessage());
+        }
+    }
+
+    public function testAMalformedUriWithoutUserInfoIsReportedAsGiven(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unable to parse URI: https://example.com:99999999/path');
+
+        new Uri('https://example.com:99999999/path');
     }
 }

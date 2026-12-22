@@ -5,6 +5,7 @@ namespace Domm98CZ\Curl\Psr7;
 use InvalidArgumentException;
 use Psr\Http\Message\StreamInterface;
 
+/** @internal */
 trait MessageTrait
 {
     private string $protocolVersion = '1.1';
@@ -40,12 +41,12 @@ trait MessageTrait
 
     public function hasHeader($name): bool
     {
-        return array_key_exists(strtolower($name), $this->headers);
+        return array_key_exists(strtolower(self::headerName($name)), $this->headers);
     }
 
     public function getHeader($name): array
     {
-        return $this->headers[strtolower($name)] ?? [];
+        return $this->headers[strtolower(self::headerName($name))] ?? [];
     }
 
     public function getHeaderLine($name): string
@@ -55,6 +56,7 @@ trait MessageTrait
 
     public function withHeader($name, $value): static
     {
+        $name = self::headerName($name);
         $this->assertValidHeaderName($name);
         $values = is_array($value) ? array_values($value) : [$value];
         $this->assertValidHeaderValues($values);
@@ -72,6 +74,7 @@ trait MessageTrait
 
     public function withAddedHeader($name, $value): static
     {
+        $name = self::headerName($name);
         $this->assertValidHeaderName($name);
         $values = is_array($value) ? array_values($value) : [$value];
         $this->assertValidHeaderValues($values);
@@ -93,7 +96,7 @@ trait MessageTrait
     public function withoutHeader($name): static
     {
         $new = clone $this;
-        $lower = strtolower($name);
+        $lower = strtolower(self::headerName($name));
         unset($new->headers[$lower], $new->headerNames[$lower]);
         return $new;
     }
@@ -114,6 +117,7 @@ trait MessageTrait
     private function setHeaders(array $headers): void
     {
         foreach ($headers as $name => $value) {
+            $name = self::headerName($name);
             $this->assertValidHeaderName($name);
             $values = is_array($value) ? array_values($value) : [$value];
             $this->assertValidHeaderValues($values);
@@ -126,6 +130,12 @@ trait MessageTrait
             $this->headerNames[$lower] = $name;
             $this->headers[$lower] = $values;
         }
+    }
+
+    // PHP turns a numeric string array key into an integer, so getHeaders() hands "123" back as one
+    private static function headerName(int|string $name): string
+    {
+        return (string) $name;
     }
 
     private function assertValidHeaderName(string $name): void

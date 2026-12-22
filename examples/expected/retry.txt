@@ -1,0 +1,4 @@
+failed, next attempt in 100 ms
+failed, next attempt in 200 ms
+gave up: curl errno 7
+POST not retried: curl errno 7

@@ -14,6 +14,7 @@ final class CurlOptionsApplier
     {
         return [
             'CURLOPT_READFUNCTION' => '',
+            'CURLOPT_SEEKFUNCTION' => 1,
             'CURLOPT_PROGRESSFUNCTION' => 1,
             'CURLOPT_XFERINFOFUNCTION' => 1,
             'CURLOPT_DEBUGFUNCTION' => 1,

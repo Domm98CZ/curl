@@ -500,4 +500,24 @@ final class RequestBuilderTest extends TestCase
 
         self::assertNotSame($original, $withHeader);
     }
+
+    #[DataProvider('invalidSetterProvider')]
+    public function testAnInvalidMethodOrHeaderIsRefusedByTheSetterItself(\Closure $set): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $set();
+    }
+
+    /** @return iterable<string, array{\Closure(): RequestBuilder}> */
+    public static function invalidSetterProvider(): iterable
+    {
+        yield 'method' => [static fn () => RequestBuilder::request("GET\r\nX: y", 'https://example.com')];
+        foreach (['withHeader', 'withAddedHeader'] as $setter) {
+            yield $setter . ' name' => [static fn () => RequestBuilder::get('https://example.com')->$setter('X Test', 'a')];
+            yield $setter . ' value' => [static fn () => RequestBuilder::get('https://example.com')->$setter('X-Test', "a\r\nX: y")];
+        }
+        yield 'withEncoding' => [static fn () => RequestBuilder::get('https://example.com')->withEncoding("gzip\r\nX: y")];
+        yield 'withAccept' => [static fn () => RequestBuilder::get('https://example.com')->withAccept("a\nb")];
+    }
 }
