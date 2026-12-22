@@ -20,6 +20,7 @@ use Domm98CZ\Curl\Transport\CurlMultiTransport;
 use Domm98CZ\Curl\Transport\CurlTransport;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Client\NetworkExceptionInterface;
 use Psr\Http\Message\ResponseInterface;
 
 final class ChunkedTrailerTest extends TestCase
@@ -58,10 +59,12 @@ final class ChunkedTrailerTest extends TestCase
     #[DataProvider('trailerProvider')]
     public function testTheSyncClientDiscardsTheTrailer(string $path, int $expectedStatus): void
     {
-        $response = (new Client())->sendRequest(new Request('GET', self::$server->baseUrl . $path));
+        $this->unlessLibcurlRefusesTheTrailer($path, static function () use ($path, $expectedStatus): void {
+            $response = (new Client())->sendRequest(new Request('GET', self::$server->baseUrl . $path));
 
-        self::assertFinalResponse($response, $expectedStatus);
-        self::assertSame('final', (string) $response->getBody());
+            self::assertFinalResponse($response, $expectedStatus);
+            self::assertSame('final', (string) $response->getBody());
+        });
     }
 
     #[DataProvider('trailerProvider')]
@@ -69,10 +72,12 @@ final class ChunkedTrailerTest extends TestCase
     {
         $client = new AsyncClient(new BoundedMultiTransport(new CurlMultiTransport(), deadlineSeconds: 5.0));
 
-        $response = $client->sendAsync(new Request('GET', self::$server->baseUrl . $path))->wait();
+        $this->unlessLibcurlRefusesTheTrailer($path, static function () use ($client, $path, $expectedStatus): void {
+            $response = $client->sendAsync(new Request('GET', self::$server->baseUrl . $path))->wait();
 
-        self::assertFinalResponse($response, $expectedStatus);
-        self::assertSame('final', (string) $response->getBody());
+            self::assertFinalResponse($response, $expectedStatus);
+            self::assertSame('final', (string) $response->getBody());
+        });
     }
 
     #[DataProvider('trailerProvider')]
@@ -127,11 +132,13 @@ final class ChunkedTrailerTest extends TestCase
             },
         );
 
-        $response = $send(new Request('GET', self::$server->baseUrl . $path), new RequestOptions([], null, $handler));
+        $this->unlessLibcurlRefusesTheTrailer($path, static function () use ($send, $handler, $path, $expectedStatus, &$statuses, &$body): void {
+            $response = $send(new Request('GET', self::$server->baseUrl . $path), new RequestOptions([], null, $handler));
 
-        self::assertFinalResponse($response, $expectedStatus);
-        self::assertSame([$expectedStatus], $statuses);
-        self::assertSame('final', $body);
+            self::assertFinalResponse($response, $expectedStatus);
+            self::assertSame([$expectedStatus], $statuses);
+            self::assertSame('final', $body);
+        });
     }
 
     #[DataProvider('trailerProvider')]
@@ -140,10 +147,12 @@ final class ChunkedTrailerTest extends TestCase
         $target = sys_get_temp_dir() . '/curl-trailer-' . bin2hex(random_bytes(6));
 
         try {
-            $response = RequestBuilder::get(self::$server->baseUrl . $path)->downloadTo($target);
+            $this->unlessLibcurlRefusesTheTrailer($path, static function () use ($path, $expectedStatus, $target): void {
+                $response = RequestBuilder::get(self::$server->baseUrl . $path)->downloadTo($target);
 
-            self::assertFinalResponse($response, $expectedStatus);
-            self::assertStringEqualsFile($target, 'final');
+                self::assertFinalResponse($response, $expectedStatus);
+                self::assertStringEqualsFile($target, 'final');
+            });
         } finally {
             if (is_file($target)) {
                 unlink($target);
@@ -165,6 +174,19 @@ final class ChunkedTrailerTest extends TestCase
 
         self::assertFinalResponse($response, 200);
         self::assertSame([], $sleeper->sleptFor);
+    }
+
+    // some libcurl builds refuse a whitespace-only trailer line themselves, which is as safe as discarding it
+    private function unlessLibcurlRefusesTheTrailer(string $path, \Closure $assertions): void
+    {
+        try {
+            $assertions();
+        } catch (NetworkExceptionInterface $exception) {
+            if (!str_ends_with($path, '-then-tab')) {
+                throw $exception;
+            }
+            self::assertStringContainsString('chunked', $exception->getMessage());
+        }
     }
 
     private static function assertFinalResponse(ResponseInterface $response, int $expectedStatus): void

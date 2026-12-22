@@ -34,4 +34,23 @@ final class HttpStreamHandlerTest extends TestCase
         self::assertFalse($responses[0]->hasHeader('X-Foo'));
         self::assertSame('2', $responses[0]->getHeaderLine('X-Bar'));
     }
+
+    public function testAWhitespaceOnlyTrailerLineDoesNotEndABlock(): void
+    {
+        $statuses = [];
+        $handler = new HttpStreamHandler(
+            onChunk: static function (string $chunk): void {
+            },
+            onResponse: static function (ResponseInterface $response) use (&$statuses): void {
+                $statuses[] = $response->getStatusCode();
+            },
+        );
+
+        $handler->onHeaderLine("HTTP/1.1 500 Internal Server Error\r\n");
+        $handler->onHeaderLine("\r\n");
+        $handler->onHeaderLine("HTTP/1.1 200 Forged: x\r\n");
+        $handler->onHeaderLine("\t\r\n");
+
+        self::assertSame([500], $statuses);
+    }
 }
