@@ -1,0 +1,3 @@
+fast: HTTP 200 ČEZ, a. s.
+patient: HTTP 200 Škoda Auto a.s.
+broken: Domm98CZ\Curl\Exceptions\NetworkException
